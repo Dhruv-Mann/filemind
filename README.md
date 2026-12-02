@@ -8,7 +8,7 @@ Filemind automatically organizes your Downloads directory using local LLMs for s
 
 ```mermaid
 flowchart TD
-    A[New File in Downloads] --> B[Debounced Watcher (4s)]
+    A[New File in Downloads] --> B["Debounced Watcher (4s)"]
     B --> C[Content Extractor]
     C --> D[Local Ollama LLM]
     D --> E{Semantic Category}
