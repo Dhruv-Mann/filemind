@@ -42,9 +42,9 @@ React, TypeScript, and TailwindCSS interface.
 
 ### Download
 
-Get the pre-compiled installer from the [Releases](https://github.com/Dhruv-Mann/filemind/releases) page:
-- Windows: `filemind.exe`
-- macOS: `filemind.dmg`
+Get the installer from [filemind.vercel.app](https://filemind.vercel.app) or the [Releases](https://github.com/Dhruv-Mann/filemind/releases) page:
+- Windows: the `*-setup.exe` installer
+- macOS: the `.dmg` (universal: Apple Silicon and Intel)
 
 ### Install Ollama
 
@@ -53,6 +53,8 @@ Filemind requires [Ollama](https://ollama.com/) running locally at `http://local
 ```bash
 ollama pull qwen3.5:4b
 ```
+
+If Ollama is not running, Filemind leaves files where they are. Use `OLLAMA_MODEL` / `OLLAMA_BASE_URL` to use a different model or server.
 
 ## Development
 
@@ -81,18 +83,20 @@ npm run dev
 
 ## MCP Integration
 
-Add this configuration to connect Filemind as an MCP server in Cursor IDE or Claude Desktop:
+Running the installed app with `--mcp` starts a stdio MCP server (tools: `list_files`, `extract_content`, `move_and_index`) that works on the same folder and undo ledger as the desktop app. Add it to Claude Desktop or Cursor:
 
 ```json
 {
   "mcpServers": {
     "filemind": {
-      "command": "filemind",
-      "args": []
+      "command": "C:\\Users\\<you>\\AppData\\Local\\Filemind\\local_mcp_file_organizer.exe",
+      "args": ["--mcp"]
     }
   }
 }
 ```
+
+On macOS use `/Applications/Filemind.app/Contents/MacOS/local_mcp_file_organizer`. Set `"env": { "WATCH_DIR": "..." }` to override the organized folder.
 
 ## License
 

@@ -26,9 +26,25 @@ export const ParticleCanvas: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationFrameId: number;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    let animationFrameId = 0;
+    let width = 0;
+    let height = 0;
+    // Setting canvas.width clears it; when not animating, repaint after a resize.
+    let redrawStatic = () => {};
+
+    // Size the drawing buffer to the canvas's *displayed* size (not the window), scaled for
+    // high-DPI screens, so particles are not stretched and stay under the cursor.
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(1, Math.round(rect.width));
+      height = Math.max(1, Math.round(rect.height));
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redrawStatic();
+    };
+    resize();
 
     // Initial position centered or offset
     let targetX = width * 0.65;
@@ -49,15 +65,10 @@ export const ParticleCanvas: React.FC = () => {
     };
 
     window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseleave', handleMouseLeave);
+    document.documentElement.addEventListener('mouseleave', handleMouseLeave);
 
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-
-    window.addEventListener('resize', handleResize);
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(canvas);
 
     const particleColors = ['#60a5fa', '#38bdf8', '#818cf8', '#93c5fd', '#3b82f6'];
     const PARTICLE_COUNT = 110; // Medium-sized particle swarm
@@ -84,6 +95,9 @@ export const ParticleCanvas: React.FC = () => {
         color: particleColors[Math.floor(Math.random() * particleColors.length)],
       });
     }
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let running = false;
 
     const render = () => {
       // Smooth lerp following cursor
@@ -124,16 +138,36 @@ export const ParticleCanvas: React.FC = () => {
         ctx.restore();
       }
 
-      animationFrameId = requestAnimationFrame(render);
+      if (running) {
+        animationFrameId = requestAnimationFrame(render);
+      }
     };
 
-    render();
+    // Don't burn CPU/battery while the tab is in the background.
+    const handleVisibility = () => {
+      cancelAnimationFrame(animationFrameId);
+      running = !document.hidden && !reducedMotion;
+      if (running) {
+        animationFrameId = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    if (reducedMotion) {
+      // Settle the swarm and draw a single static frame.
+      for (let i = 0; i < 60; i++) render();
+      redrawStatic = render;
+    } else {
+      handleVisibility();
+    }
 
     return () => {
+      running = false;
       cancelAnimationFrame(animationFrameId);
+      resizeObserver.disconnect();
       window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseleave', handleMouseLeave);
-      window.removeEventListener('resize', handleResize);
+      document.documentElement.removeEventListener('mouseleave', handleMouseLeave);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 

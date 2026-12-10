@@ -13,6 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://filemind.vercel.app'),
   title: 'Download Filemind — Privacy-First Local AI File Organizer',
   description: 'A 100% private, local-first desktop application that automatically categorizes and organizes your files using local Ollama LLM and Model Context Protocol.',
   keywords: ['Filemind', 'Tauri', 'Rust', 'MCP', 'Model Context Protocol', 'File Organizer', 'Ollama', 'Local AI'],

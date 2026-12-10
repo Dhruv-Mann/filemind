@@ -4,16 +4,39 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Navbar } from '@/components/navbar';
 import { Footer } from '@/components/footer';
-import { Download, ChevronRight, Copy, Check, Terminal, Cpu, ShieldCheck, Database, BookOpen, HardDrive, Lock, Apple, Monitor } from 'lucide-react';
+import { Download, ChevronRight, Copy, Check, ShieldCheck, BookOpen, Apple, Monitor } from 'lucide-react';
+
+const MCP_CONFIG = `{
+  "mcpServers": {
+    "filemind": {
+      "command": "C:\\\\Users\\\\<you>\\\\AppData\\\\Local\\\\Filemind\\\\local_mcp_file_organizer.exe",
+      "args": ["--mcp"]
+    }
+  }
+}`;
+
+const MCP_CONFIG_MAC = `{
+  "mcpServers": {
+    "filemind": {
+      "command": "/Applications/Filemind.app/Contents/MacOS/local_mcp_file_organizer",
+      "args": ["--mcp"]
+    }
+  }
+}`;
 
 export default function DocsPage() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>('overview');
 
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCode(id);
-    setTimeout(() => setCopiedCode(null), 2000);
+  const copyToClipboard = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCode(id);
+      setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      // Clipboard API unavailable (insecure context / permission denied): user can still select the text.
+      setCopiedCode(null);
+    }
   };
 
   const navSections = [
@@ -29,7 +52,7 @@ export default function DocsPage() {
       title: 'Local AI Configuration',
       items: [
         { id: 'ollama-setup', label: 'Ollama Setup' },
-        { id: 'model-selection', label: 'LLM & Embeddings' },
+        { id: 'model-selection', label: 'LLM Classification' },
       ],
     },
     {
@@ -37,6 +60,7 @@ export default function DocsPage() {
       items: [
         { id: 'mcp-overview', label: 'Model Context Protocol' },
         { id: 'claude-desktop', label: 'Claude Desktop Config' },
+        { id: 'claude-desktop-mac', label: 'macOS Path' },
         { id: 'cursor-ide', label: 'Cursor IDE Config' },
       ],
     },
@@ -231,11 +255,12 @@ ollama pull qwen3.5:4b`}
           <section id="mcp-overview" className="space-y-6 scroll-mt-28 pt-8 border-t border-neutral-900">
             <h2 className="text-2xl font-semibold text-white tracking-tight">Model Context Protocol (MCP)</h2>
             <p className="text-sm text-neutral-400 leading-relaxed">
-              Filemind implements the official Model Context Protocol over stdio (JSON-RPC 2.0). Exposed MCP tools include:
+              Run the installed app with the <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-blue-400">--mcp</code> flag and Filemind speaks the Model Context Protocol over stdio (JSON-RPC 2.0) instead of opening its window. It works on the same folder and undo ledger as the desktop app, so every move made by an AI client can be undone from the app. Exposed MCP tools:
             </p>
             <ul className="text-xs text-neutral-300 space-y-2 list-disc list-inside bg-neutral-950 p-4 rounded-xl border border-neutral-800 font-mono">
+              <li><strong className="text-purple-400">list_files:</strong> List the files waiting to be organized in the target folder.</li>
               <li><strong className="text-blue-400">extract_content:</strong> Extract plain text snippets from target document files.</li>
-              <li><strong className="text-emerald-400">move_and_index:</strong> Safely move files to category directories with timestamp collision resolution.</li>
+              <li><strong className="text-emerald-400">move_and_index:</strong> Move a file into a category folder (never overwriting existing files) and record it in the undo ledger.</li>
             </ul>
           </section>
 
@@ -243,14 +268,14 @@ ollama pull qwen3.5:4b`}
           <section id="claude-desktop" className="space-y-6 scroll-mt-28 pt-8 border-t border-neutral-900">
             <h2 className="text-2xl font-semibold text-white tracking-tight">Claude Desktop Configuration</h2>
             <p className="text-sm text-neutral-400">
-              Add the Filemind executable command to your <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-blue-400">claude_desktop_config.json</code>:
+              Add Filemind to your <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-blue-400">claude_desktop_config.json</code> (Windows shown; replace <code className="font-mono text-xs text-amber-400">&lt;you&gt;</code> with your Windows user name). The folder it organizes is the one selected in the app, or set <code className="font-mono text-xs text-amber-400">&quot;env&quot;: {'{'} &quot;WATCH_DIR&quot;: &quot;…&quot; {'}'}</code> to override it:
             </p>
 
             <div className="relative rounded-xl bg-neutral-950 border border-neutral-800 overflow-hidden font-mono text-xs">
               <div className="flex items-center justify-between px-4 py-2 bg-neutral-900/60 border-b border-neutral-800 text-neutral-400">
                 <span>claude_desktop_config.json</span>
                 <button
-                  onClick={() => copyToClipboard(`{\n  "mcpServers": {\n    "filemind": {\n      "command": "filemind",\n      "args": []\n    }\n  }\n}`, 'mcp-config')}
+                  onClick={() => copyToClipboard(MCP_CONFIG, 'mcp-config')}
                   className="hover:text-white transition-colors flex items-center gap-1"
                 >
                   {copiedCode === 'mcp-config' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -258,14 +283,29 @@ ollama pull qwen3.5:4b`}
                 </button>
               </div>
               <pre className="p-4 text-neutral-200 overflow-x-auto leading-relaxed">
-{`{
-  "mcpServers": {
-    "filemind": {
-      "command": "filemind",
-      "args": []
-    }
-  }
-}`}
+{MCP_CONFIG}
+              </pre>
+            </div>
+          </section>
+
+          {/* Section: macOS MCP path */}
+          <section id="claude-desktop-mac" className="space-y-6 scroll-mt-28 pt-8 border-t border-neutral-900">
+            <h2 className="text-2xl font-semibold text-white tracking-tight">macOS Configuration</h2>
+            <p className="text-sm text-neutral-400">On macOS, point the command at the binary inside the app bundle:</p>
+
+            <div className="relative rounded-xl bg-neutral-950 border border-neutral-800 overflow-hidden font-mono text-xs">
+              <div className="flex items-center justify-between px-4 py-2 bg-neutral-900/60 border-b border-neutral-800 text-neutral-400">
+                <span>claude_desktop_config.json (macOS)</span>
+                <button
+                  onClick={() => copyToClipboard(MCP_CONFIG_MAC, 'mcp-config-mac')}
+                  className="hover:text-white transition-colors flex items-center gap-1"
+                >
+                  {copiedCode === 'mcp-config-mac' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedCode === 'mcp-config-mac' ? 'Copied!' : 'Copy'}</span>
+                </button>
+              </div>
+              <pre className="p-4 text-neutral-200 overflow-x-auto leading-relaxed">
+{MCP_CONFIG_MAC}
               </pre>
             </div>
           </section>
@@ -281,7 +321,7 @@ ollama pull qwen3.5:4b`}
               <div className="flex items-center justify-between px-4 py-2 bg-neutral-900/60 border-b border-neutral-800 text-neutral-400">
                 <span>.cursor/mcp.json</span>
                 <button
-                  onClick={() => copyToClipboard(`{\n  "mcpServers": {\n    "filemind": {\n      "command": "filemind",\n      "args": []\n    }\n  }\n}`, 'cursor-config')}
+                  onClick={() => copyToClipboard(MCP_CONFIG, 'cursor-config')}
                   className="hover:text-white transition-colors flex items-center gap-1"
                 >
                   {copiedCode === 'cursor-config' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -289,14 +329,7 @@ ollama pull qwen3.5:4b`}
                 </button>
               </div>
               <pre className="p-4 text-neutral-200 overflow-x-auto leading-relaxed">
-{`{
-  "mcpServers": {
-    "filemind": {
-      "command": "filemind",
-      "args": []
-    }
-  }
-}`}
+{MCP_CONFIG}
               </pre>
             </div>
           </section>
@@ -305,7 +338,7 @@ ollama pull qwen3.5:4b`}
           <section id="sqlite-ledger" className="space-y-6 scroll-mt-28 pt-8 border-t border-neutral-900">
             <h2 className="text-2xl font-semibold text-white tracking-tight">SQLite Transaction Ledger &amp; Safety</h2>
             <p className="text-sm text-neutral-400 leading-relaxed">
-              Every automated file move operation performed by the file watcher or MCP tool is recorded inside a local SQLite ledger database (`rusqlite`). In case of an unexpected relocation, any transaction can be reverted with 1-click single-file or batch undo.
+              Every automated file move operation performed by the file watcher or MCP tool is recorded inside a local SQLite ledger database (`rusqlite`). In case of an unexpected relocation, any move can be reverted with 1 click from the Activity Logs. Undo never overwrites a file: if the original name is taken again, the restored file gets a number suffix.
             </p>
           </section>
 
@@ -313,7 +346,7 @@ ollama pull qwen3.5:4b`}
           <section id="file-watcher" className="space-y-6 scroll-mt-28 pt-8 border-t border-neutral-900">
             <h2 className="text-2xl font-semibold text-white tracking-tight">File Watcher &amp; Debounce Protection</h2>
             <p className="text-sm text-neutral-400 leading-relaxed">
-              The Rust backend relies on the <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-blue-400">notify</code> crate with a 4-second debounce buffer. Files with extensions such as <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-amber-400">.crdownload</code>, <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-amber-400">.part</code>, and <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-amber-400">.tmp</code> are automatically ignored until download streams finalize.
+              The Rust backend relies on the <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-blue-400">notify</code> crate with a 4-second debounce buffer. Files with extensions such as <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-amber-400">.crdownload</code>, <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-amber-400">.part</code>, and <code className="font-mono text-xs bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 text-amber-400">.tmp</code> are automatically ignored until download streams finalize. If Ollama is not running, new files are simply left where they are.
             </p>
           </section>
 
@@ -326,7 +359,7 @@ ollama pull qwen3.5:4b`}
                 <span>Zero Network Telemetry</span>
               </div>
               <p className="text-neutral-300 leading-relaxed">
-                All AI inference, embeddings, SQLite database transactions, and file IO take place exclusively on your local computer. No cloud telemetry, zero external HTTP calls, and no remote servers ever touch your files.
+                All AI inference, SQLite database transactions, and file IO take place exclusively on your local computer. No cloud telemetry, zero external HTTP calls, and no remote servers ever touch your files.
               </p>
             </div>
           </section>
