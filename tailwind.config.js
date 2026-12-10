@@ -63,14 +63,14 @@ export default {
         "full": "9999px"
       },
       fontFamily: {
-        "headline-lg-mobile": ["Geist", "sans-serif"],
-        "headline-md": ["Geist", "sans-serif"],
-        "body-sm": ["Geist", "sans-serif"],
-        "headline-lg": ["Geist", "sans-serif"],
-        "label-code": ["JetBrains Mono", "monospace"],
-        "label-caps": ["Geist", "sans-serif"],
-        "display": ["Geist", "sans-serif"],
-        "body-lg": ["Geist", "sans-serif"]
+        "headline-lg-mobile": ["Geist Variable", "Geist", "sans-serif"],
+        "headline-md": ["Geist Variable", "Geist", "sans-serif"],
+        "body-sm": ["Geist Variable", "Geist", "sans-serif"],
+        "headline-lg": ["Geist Variable", "Geist", "sans-serif"],
+        "label-code": ["JetBrains Mono", "ui-monospace", "monospace"],
+        "label-caps": ["Geist Variable", "Geist", "sans-serif"],
+        "display": ["Geist Variable", "Geist", "sans-serif"],
+        "body-lg": ["Geist Variable", "Geist", "sans-serif"]
       },
       fontSize: {
         "headline-lg-mobile": ["24px", { lineHeight: "1.2", fontWeight: "600" }],

@@ -2,10 +2,12 @@ use chrono::Utc;
 use rusqlite::{params, Connection, Result as SqlResult};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use tracing::info;
+use std::time::Duration;
+use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
+use crate::fsops;
 
 /// Transaction ledger record model
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,6 +35,10 @@ impl Database {
 
         let conn = Connection::open(db_path)
             .map_err(|e| AppError::Database(format!("Failed to open SQLite database: {}", e)))?;
+
+        // The GUI and the stdio MCP server may write to the ledger at the same time.
+        conn.busy_timeout(Duration::from_secs(5))
+            .map_err(|e| AppError::Database(format!("Failed to set busy timeout: {}", e)))?;
 
         // Enable Write-Ahead Logging (WAL) mode for concurrency
         conn.execute_batch("PRAGMA journal_mode=WAL;")
@@ -149,7 +155,11 @@ impl Database {
         Ok(list)
     }
 
-    /// 1-Click Undo Move: restores the file to original_path and marks undo_status = 1
+    /// 1-Click Undo Move: restores the file to its original location and marks undo_status = 1.
+    ///
+    /// If another file now occupies the original path (e.g. the same file was downloaded
+    /// again), the restored file gets a " (N)" suffix instead of overwriting it. The returned
+    /// transaction's `original_path` is the path the file was actually restored to.
     pub fn undo_transaction(&self, id: &str) -> AppResult<FileTransaction> {
         let tx: SqlResult<FileTransaction> = self.conn.query_row(
             "SELECT id, original_path, new_path, timestamp, summary, category_path, confidence, undo_status
@@ -173,30 +183,41 @@ impl Database {
             AppError::Database(format!("Transaction {} not found or already undone: {}", id, e))
         })?;
 
-        let current_file = Path::new(&tx.new_path);
-        let original_target = Path::new(&tx.original_path);
-
-        if current_file.exists() {
-            if let Some(parent) = original_target.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::rename(current_file, original_target)?;
-        } else {
+        let current_file = Path::new(&tx.new_path).to_path_buf();
+        if !current_file.is_file() {
             return Err(AppError::Filesystem(format!(
                 "File no longer exists at path: {}",
                 tx.new_path
             )));
         }
 
-        self.conn
-            .execute(
-                "UPDATE transactions SET undo_status = 1 WHERE id = ?1",
-                params![id],
-            )
-            .map_err(|e| AppError::Database(format!("Failed to update undo status: {}", e)))?;
+        let original = Path::new(&tx.original_path);
+        let parent = original.parent().ok_or_else(|| {
+            AppError::Filesystem(format!("Invalid original path: {}", tx.original_path))
+        })?;
+        let file_name = original
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .ok_or_else(|| AppError::Filesystem(format!("Invalid original path: {}", tx.original_path)))?;
+
+        std::fs::create_dir_all(parent)?;
+        let restore_target = fsops::unique_path(parent, &file_name);
+        fsops::move_file(&current_file, &restore_target)?;
+
+        if let Err(e) = self.conn.execute(
+            "UPDATE transactions SET undo_status = 1 WHERE id = ?1",
+            params![id],
+        ) {
+            // Keep the filesystem and the ledger consistent: put the file back.
+            if let Err(rollback) = fsops::move_file(&restore_target, &current_file) {
+                warn!(error = %rollback, "Failed to roll back undo after ledger update failure");
+            }
+            return Err(AppError::Database(format!("Failed to update undo status: {}", e)));
+        }
 
         tx.undo_status = true;
-        info!(id = %id, original = %tx.original_path, "Undid file transaction successfully");
+        tx.original_path = restore_target.to_string_lossy().into_owned();
+        info!(id = %id, restored_to = %tx.original_path, "Undid file transaction successfully");
 
         Ok(tx)
     }
@@ -237,5 +258,30 @@ mod tests {
         assert!(undone.undo_status);
         assert!(src_file.exists());
         assert!(!dst_file.exists());
+    }
+
+    #[test]
+    fn test_undo_does_not_overwrite_new_file_at_original_path() {
+        let dir = tempdir().expect("Create tempdir");
+        let db = Database::new(&dir.path().join("ledger.db")).expect("Create db");
+
+        let src_file = dir.path().join("report.pdf");
+        let dst_dir = dir.path().join("Docs");
+        std::fs::create_dir_all(&dst_dir).unwrap();
+        let dst_file = dst_dir.join("report.pdf");
+        std::fs::write(&dst_file, "old").unwrap();
+        // A *new* file with the same name has since appeared at the original location.
+        std::fs::write(&src_file, "new").unwrap();
+
+        let tx = db
+            .record_transaction(&src_file.to_string_lossy(), &dst_file.to_string_lossy(), "", "Docs", 0.9)
+            .unwrap();
+        let undone = db.undo_transaction(&tx.id).expect("Undo");
+
+        assert_eq!(std::fs::read_to_string(&src_file).unwrap(), "new");
+        let restored = std::path::PathBuf::from(&undone.original_path);
+        assert_ne!(restored, src_file);
+        assert_eq!(std::fs::read_to_string(restored).unwrap(), "old");
+        assert!(db.undo_transaction(&tx.id).is_err(), "double undo must fail");
     }
 }

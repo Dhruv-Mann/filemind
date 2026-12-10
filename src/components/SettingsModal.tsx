@@ -1,30 +1,30 @@
+import { Settings, X } from 'lucide-react';
+import type { ModelInfo } from '../types';
+import { useEscape } from '../lib/useEscape';
+
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  modelName: string;
-  onModelChange: (model: string) => void;
+  modelInfo: ModelInfo | null;
 }
 
-export function SettingsModal({ isOpen, onClose, modelName }: SettingsModalProps) {
+export function SettingsModal({ isOpen, onClose, modelInfo }: SettingsModalProps) {
+  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-surface-container border border-outline-variant rounded-xl w-full max-w-md p-6 shadow-2xl space-y-5">
+    <div
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div role="dialog" aria-modal="true" className="bg-surface-container border border-outline-variant rounded-xl w-full max-w-md p-6 shadow-2xl space-y-5">
         <div className="flex items-center justify-between border-b border-outline-variant pb-3">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-primary" data-icon="settings">
-              settings
-            </span>
-            <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">
-              Organizer Settings
-            </h2>
+            <Settings className="w-5 h-5 text-primary" />
+            <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Organizer Settings</h2>
           </div>
-          <button
-            onClick={onClose}
-            className="text-secondary hover:text-primary transition-colors p-1 rounded cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+          <button onClick={onClose} className="text-secondary hover:text-primary transition-colors p-1 rounded cursor-pointer" aria-label="Close">
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -32,18 +32,19 @@ export function SettingsModal({ isOpen, onClose, modelName }: SettingsModalProps
           <div className="space-y-1">
             <label className="text-on-surface-variant block">Active Local Ollama LLM Model</label>
             <div className="w-full bg-surface-container-lowest border border-outline-variant rounded h-10 px-3 font-body-sm text-on-surface flex items-center select-text">
-              {modelName || 'qwen3.5:4b'}
+              {modelInfo?.model || 'qwen3.5:4b'}
             </div>
             <p className="text-[12px] text-outline">
-              Runs 100% locally on http://localhost:11434 — change via{' '}
-              <code className="font-mono bg-surface-container px-1 rounded">OLLAMA_MODEL</code> env variable.
+              Runs 100% locally on {modelInfo?.base_url || 'http://localhost:11434'} — change via{' '}
+              <code className="font-mono bg-surface-container px-1 rounded">OLLAMA_MODEL</code> /{' '}
+              <code className="font-mono bg-surface-container px-1 rounded">OLLAMA_BASE_URL</code> environment variables.
             </p>
           </div>
 
           <div className="space-y-1 pt-2">
             <label className="text-on-surface-variant block">Debounce Delay</label>
             <div className="bg-surface-container-lowest border border-outline-variant rounded p-2.5 font-label-code text-label-code text-on-surface">
-              4.0 Seconds (Mandatory for complete file downloads)
+              4.0 Seconds (waits for downloads to finish)
             </div>
           </div>
 
