@@ -16,8 +16,9 @@ jobs:
         include:
           - platform: 'windows-latest'
             args: ''
+          # Universal binary: runs on both Apple Silicon and Intel Macs.
           - platform: 'macos-latest'
-            args: ''
+            args: '--target universal-apple-darwin'
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -31,9 +32,22 @@ jobs:
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
 
       - name: install app dependencies
         run: npm ci
+
+      # The Rust crate embeds the built frontend, so build it before running the tests.
+      - name: build frontend and run tests
+        run: |
+          npm run build
+          cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: build Tauri app
         uses: tauri-apps/tauri-action@v0
@@ -41,7 +55,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: 'App v__VERSION__'
-          releaseBody: 'See the assets below to download the installer for your OS.'
-          releaseDraft: true
+          releaseName: 'Filemind v__VERSION__'
+          releaseBody: 'See the assets below to download the installer for your OS. Windows: the -setup.exe file. macOS: the .dmg file.'
+          # Published (not draft) so the website's download buttons pick it up automatically
+          # once the installers have been uploaded.
+          releaseDraft: false
           prerelease: false
+          args: ${{ matrix.args }}
